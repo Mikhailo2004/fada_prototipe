@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11131b">
+  <title>FADA — Delivery Assistant</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root{--bg:#10121a;--panel:#191c27;--panel2:#222636;--text:#f4f5fb;--muted:#a6abc0;--pink:#ed3b83;--green:#57d6a0;--line:#303548}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    header{padding:16px 18px 12px;display:flex;align-items:center;justify-content:space-between}
+    .brand{font-size:25px;font-weight:850;letter-spacing:1.5px}.brand span{color:var(--pink)} .sub{font-size:10px;color:var(--muted);letter-spacing:1.8px;margin-top:2px}
+    select,button,input{font:inherit} select,input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px;min-width:0}
+    button{border:0;border-radius:13px;padding:13px 15px;background:var(--pink);color:white;font-weight:750}
+    button.secondary{background:var(--panel2);border:1px solid var(--line)} button:disabled{opacity:.5}
+    main{padding:0 14px 28px;max-width:760px;margin:auto}
+    .toolbar{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:13px;margin:10px 0}
+    .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+    label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
+    .search{display:grid;grid-template-columns:1fr auto;gap:8px}
+    #map{height:44vh;min-height:290px;border-radius:18px;border:1px solid var(--line);overflow:hidden}
+    .status{font-size:12px;color:var(--muted);line-height:1.45;margin-top:9px}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .metric{background:var(--panel2);padding:11px;border-radius:13px}.metric b{display:block;font-size:19px}.metric small{color:var(--muted);font-size:11px}
+    .section-title{font-size:14px;font-weight:750;margin-bottom:10px}
+    .notice{font-size:12px;color:var(--muted);line-height:1.5}
+    .pill{display:inline-block;background:#2c2030;color:#ff9bc3;border-radius:99px;padding:5px 9px;font-size:11px;font-weight:700}
+    .bottom{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+    footer{text-align:center;color:#747b91;font-size:10px;padding:12px}
+    @media(min-width:650px){#map{height:480px}.toolbar{grid-template-columns:1fr 1fr 1fr}}
+  </style>
+</head>
+<body>
+<header>
+  <div><div class="brand">FA<span>DA</span></div><div class="sub">AI DELIVERY ASSISTANT · PROTOTYPE 0.1</div></div>
+  <select id="lang" aria-label="Language"><option value="uk">Українська</option><option value="cs">Čeština</option><option value="en">English</option></select>
+</header>
+<main>
+  <div class="toolbar">
+    <div><label id="vehicleLabel">Транспорт</label><select id="vehicle" style="width:100%"><option value="car">🚗 Автомобіль</option><option value="scooter">🛵 Скутер</option><option value="bike">🚲 Велосипед</option></select></div>
+    <div><label id="modeLabel">Режим</label><select id="mode" style="width:100%"><option value="live">Live GPS</option><option value="demo">Demo</option></select></div>
+  </div>
+  <section class="card">
+    <div class="section-title" id="destinationTitle">Куди доставляємо?</div>
+    <div class="search"><input id="destination" placeholder="Введіть адресу або місце"><button id="searchBtn">Знайти</button></div>
+    <div class="bottom"><button class="secondary" id="locateBtn">◎ Моє місце</button><button id="routeBtn" disabled>Побудувати маршрут</button></div>
+    <div class="status" id="status">Дозвольте доступ до геолокації, щоб визначити ваше місце.</div>
+  </section>
+  <div id="map"></div>
+  <section class="card">
+    <div class="section-title" id="routeTitle">Маршрут і розрахунок</div>
+    <div class="metrics">
+      <div class="metric"><b id="distance">—</b><small id="distanceLabel">Відстань</small></div>
+      <div class="metric"><b id="duration">—</b><small id="durationLabel">Час</small></div>
+      <div class="metric"><b id="traffic">—</b><small id="trafficLabel">Трафік</small></div>
+    </div>
+    <p class="notice" id="routeNote">Після вибору адреси FADA побудує маршрут. Поточна демоверсія використовує відкриті картографічні сервіси.</p>
+  </section>
+  <section class="card">
+    <div class="row"><div class="section-title" id="roadTitle">Дорожня інформація</div><span class="pill">BETA</span></div>
+    <p class="notice" id="roadNote">На цьому етапі показуємо базову карту. Інциденти, ремонт, обмеження швидкості та прогноз заторів будуть підключені через офіційні джерела дорожніх даних.</p>
+  </section>
+  <footer>FADA prototype 0.1 · Не є офіційним продуктом Foodora</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const translations={
+ uk:{vehicle:"Транспорт",mode:"Режим",destination:"Куди доставляємо?",placeholder:"Введіть адресу або місце",search:"Знайти",locate:"◎ Моє місце",build:"Побудувати маршрут",route:"Маршрут і розрахунок",distance:"Відстань",duration:"Час",traffic:"Трафік",road:"Дорожня інформація",initial:"Дозвольте доступ до геолокації, щоб визначити ваше місце.",needLocation:"Спочатку визначте своє місце кнопкою «Моє місце».",searching:"Шукаємо адресу…",notFound:"Адресу не знайдено. Спробуйте уточнити запит.",found:"Місце знайдено. Тепер побудуйте маршрут.",locating:"Визначаємо GPS…",located:"Ваше місце визначено.",gpsError:"Не вдалося отримати GPS. Перевірте дозволи та HTTPS.",routing:"Будуємо маршрут…",routeDone:"Маршрут готовий. Дотримуйтеся знаків і правил дорожнього руху.",routeError:"Не вдалося побудувати маршрут. Спробуйте іншу адресу.",note:"Маршрут є демонстраційним. Поточний сервер OSRM розраховує автомобільний маршрут; для скутерів і велосипедів потрібен окремий профіль маршрутизації.",roadNote:"На цьому етапі показуємо базову карту. Інциденти, ремонт, обмеження швидкості та прогноз заторів будуть підключені через офіційні джерела дорожніх даних.",trafficValue:"Не підключено"},
+ cs:{vehicle:"Doprava",mode:"Režim",destination:"Kam doručujeme?",placeholder:"Zadejte adresu nebo místo",search:"Hledat",locate:"◎ Moje poloha",build:"Vypočítat trasu",route:"Trasa a výpočet",distance:"Vzdálenost",duration:"Čas",traffic:"Provoz",road:"Dopravní informace",initial:"Povolte přístup k poloze pro určení vaší polohy.",needLocation:"Nejprve určete svou polohu tlačítkem „Moje poloha“.",searching:"Vyhledávání adresy…",notFound:"Adresa nebyla nalezena. Zkuste upřesnit dotaz.",found:"Místo nalezeno. Nyní vypočítejte trasu.",locating:"Zjišťování GPS…",located:"Vaše poloha byla určena.",gpsError:"GPS se nepodařilo získat. Zkontrolujte oprávnění a HTTPS.",routing:"Výpočet trasy…",routeDone:"Trasa je připravena. Dodržujte dopravní značení a pravidla.",routeError:"Trasu se nepodařilo vypočítat. Zkuste jinou adresu.",note:"Trasa je demonstrační. Aktuální server OSRM počítá automobilovou trasu; pro skútry a kola je potřeba samostatný profil.",roadNote:"Zatím zobrazujeme základní mapu. Události, opravy, rychlostní limity a předpověď kolon budou připojeny z oficiálních zdrojů.",trafficValue:"Nepřipojeno"},
+ en:{vehicle:"Transport",mode:"Mode",destination:"Where is the delivery?",placeholder:"Enter an address or place",search:"Search",locate:"◎ My location",build:"Build route",route:"Route and estimate",distance:"Distance",duration:"Time",traffic:"Traffic",road:"Road information",initial:"Allow location access to determine your position.",needLocation:"First determine your location using “My location”.",searching:"Searching for address…",notFound:"Address not found. Try a more specific query.",found:"Place found. Build your route now.",locating:"Getting GPS…",located:"Your location was found.",gpsError:"Could not get GPS. Check permissions and HTTPS.",routing:"Building route…",routeDone:"Route ready. Follow road signs and traffic rules.",routeError:"Could not build route. Try another address.",note:"This is a demo route. The current OSRM server calculates car routes; scooters and bicycles need a separate routing profile.",roadNote:"This stage shows the base map. Incidents, roadworks, speed limits and congestion forecasts will be connected from official road-data sources.",trafficValue:"Not connected"}
+};
+const $=id=>document.getElementById(id); let lang="uk", origin=null,destination=null,originMarker=null,destMarker=null,routeLine=null;
+const map=L.map('map').setView([50.0755,14.4378],12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+function say(key){$('status').textContent=translations[lang][key]}
+function applyLanguage(){lang=$('lang').value;const t=translations[lang];$('vehicleLabel').textContent=t.vehicle;$('modeLabel').textContent=t.mode;$('destinationTitle').textContent=t.destination;$('destination').placeholder=t.placeholder;$('searchBtn').textContent=t.search;$('locateBtn').textContent=t.locate;$('routeBtn').textContent=t.build;$('routeTitle').textContent=t.route;$('distanceLabel').textContent=t.distance;$('durationLabel').textContent=t.duration;$('trafficLabel').textContent=t.traffic;$('roadTitle').textContent=t.road;$('routeNote').textContent=t.note;$('roadNote').textContent=t.roadNote;if(!origin)say('initial');}
+$('lang').addEventListener('change',applyLanguage);applyLanguage();
+function setOrigin(lat,lon){origin=[lat,lon];if(originMarker)map.removeLayer(originMarker);originMarker=L.marker(origin).addTo(map).bindPopup('FADA · '+(lang==='cs'?'Vaše poloha':lang==='en'?'Your location':'Ваше місце'));map.setView(origin,14);$('routeBtn').disabled=!destination;say('located');}
+$('locateBtn').onclick=()=>{if(!navigator.geolocation){say('gpsError');return;}say('locating');navigator.geolocation.getCurrentPosition(p=>setOrigin(p.coords.latitude,p.coords.longitude),()=>say('gpsError'),{enableHighAccuracy:true,timeout:15000,maximumAge:10000});};
+async function geocode(q){const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q='+encodeURIComponent(q+', Czechia');const r=await fetch(url);if(!r.ok)throw Error('geocode');return await r.json();}
+$('searchBtn').onclick=async()=>{const q=$('destination').value.trim();if(!q)return;say('searching');try{const results=await geocode(q);if(!results.length){say('notFound');return;}destination=[+results[0].lat,+results[0].lon];if(destMarker)map.removeLayer(destMarker);destMarker=L.marker(destination).addTo(map).bindPopup(results[0].display_name);map.setView(destination,14);$('routeBtn').disabled=!origin;say('found');}catch(e){say('notFound');}};
+$('destination').addEventListener('keydown',e=>{if(e.key==='Enter')$('searchBtn').click();});
+$('routeBtn').onclick=async()=>{if(!origin){say('needLocation');return;}if(!destination)return;say('routing');$('routeBtn').disabled=true;try{const coords=`${origin[1]},${origin[0]};${destination[1]},${destination[0]}`;const url=`https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`;const r=await fetch(url);const data=await r.json();if(data.code!=='Ok'||!data.routes?.length)throw Error('route');const rt=data.routes[0];if(routeLine)map.removeLayer(routeLine);routeLine=L.geoJSON(rt.geometry,{style:{color:'#ed3b83',weight:6,opacity:.9}}).addTo(map);map.fitBounds(routeLine.getBounds(),{padding:[30,30]});$('distance').textContent=(rt.distance/1000).toFixed(1)+' km';$('duration').textContent=Math.round(rt.duration/60)+' min';$('traffic').textContent=translations[lang].trafficValue;say('routeDone');}catch(e){say('routeError');}finally{$('routeBtn').disabled=false;}};
+</script>
+</body>
+</html>
